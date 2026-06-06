@@ -1,0 +1,2078 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>MIS Fleet Analysis Tool</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=DM+Sans:wght@300;400;500;600&display=swap');
+
+  :root {
+    --bg:        #f8fafc;
+    --surface:   #ffffff;
+    --border:    #e2e8f0;
+    --accent:    #2563eb;
+    --accent2:   #059669;
+    --warn:      #d97706;
+    --danger:    #dc2626;
+    --text:      #1e293b;
+    --muted:     #64748b;
+    --mono:      'DM Mono', monospace;
+    --sans:      'DM Sans', sans-serif;
+  }
+
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  html, body {
+    font-family: var(--sans);
+    background: var(--bg);
+    color: var(--text);
+    min-height: 100vh;
+    line-height: 1.6;
+    overflow-x: auto;
+    min-width: 900px;
+  }
+
+  /* ── HEADER ── */
+  header {
+    background: var(--surface);
+    border-bottom: 1px solid var(--border);
+    padding: 18px 32px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+  .logo {
+    width: 36px; height: 36px;
+    background: var(--accent);
+    border-radius: 8px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 18px;
+  }
+  header h1 { font-size: 1.1rem; font-weight: 600; letter-spacing: -.02em; }
+  header p  { font-size: 0.78rem; color: var(--muted); font-family: var(--mono); }
+  .version-badge {
+    margin-left: auto;
+    background: #1e293b;
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    padding: 4px 12px;
+    font-size: 0.72rem;
+    color: var(--muted);
+    font-family: var(--mono);
+  }
+
+  /* ── LAYOUT ── */
+  .main { display: flex; gap: 0; min-height: calc(100vh - 68px); }
+
+  /* ── SIDEBAR ── */
+  .sidebar {
+    width: 280px;
+    min-width: 280px;
+    background: var(--surface);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    padding: 20px 0;
+  }
+  .sidebar-section { padding: 0 16px 16px; }
+  .sidebar-label {
+    font-size: 0.68rem;
+    font-family: var(--mono);
+    color: var(--muted);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    margin-bottom: 8px;
+    padding: 0 4px;
+  }
+
+  /* ── STEP INDICATORS ── */
+  .step {
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    padding: 10px 12px;
+    border-radius: 8px;
+    margin-bottom: 4px;
+    cursor: default;
+    transition: background .2s;
+  }
+  .step.active   { background: rgba(79,142,247,.12); }
+  .step.done     { background: rgba(52,211,153,.07); }
+  .step-num {
+    width: 22px; height: 22px; border-radius: 50%;
+    background: var(--border);
+    display: flex; align-items: center; justify-content: center;
+    font-size: .7rem; font-family: var(--mono);
+    flex-shrink: 0; margin-top: 1px;
+    transition: background .2s, color .2s;
+  }
+  .step.active .step-num { background: var(--accent); color: #fff; }
+  .step.done   .step-num { background: var(--accent2); color: #0f1117; }
+  .step-title  { font-size: .82rem; font-weight: 500; }
+  .step-desc   { font-size: .72rem; color: var(--muted); }
+
+  /* ── RUN BUTTON ── */
+  .run-btn {
+    margin: 16px 16px 0;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 11px 20px;
+    font-family: var(--sans);
+    font-size: .88rem;
+    font-weight: 600;
+    cursor: pointer;
+    width: calc(100% - 32px);
+    transition: opacity .2s, transform .1s;
+    display: flex; align-items: center; justify-content: center; gap: 8px;
+  }
+  .run-btn:hover   { opacity: .9; }
+  .run-btn:active  { transform: scale(.98); }
+  .run-btn:disabled { opacity: .35; cursor: not-allowed; }
+
+  /* ── CONTENT ── */
+  .content {
+    flex: 1;
+    padding: 28px 32px;
+    overflow-y: auto;
+  }
+
+  /* ── SECTION CARD ── */
+  .card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    margin-bottom: 20px;
+    overflow: hidden;
+  }
+  .card-header {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; gap: 10px;
+  }
+  .card-header h2 { font-size: .9rem; font-weight: 600; }
+  .card-header p  { font-size: .76rem; color: var(--muted); margin-left: auto; }
+  .card-body      { padding: 20px; }
+
+  /* ── FILE UPLOAD ── */
+  .upload-area {
+    border: 2px dashed var(--border);
+    border-radius: 10px;
+    padding: 24px;
+    text-align: center;
+    transition: border-color .2s, background .2s;
+    cursor: pointer;
+    position: relative;
+  }
+  .upload-area:hover,
+  .upload-area.drag-over { border-color: var(--accent); background: rgba(79,142,247,.05); }
+  .upload-area input[type=file] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .upload-icon { font-size: 2rem; margin-bottom: 8px; }
+  .upload-area h3 { font-size: .88rem; font-weight: 500; margin-bottom: 4px; }
+  .upload-area p  { font-size: .76rem; color: var(--muted); }
+  .file-status {
+    margin-top: 10px;
+    padding: 8px 12px;
+    border-radius: 6px;
+    font-size: .78rem;
+    font-family: var(--mono);
+    display: none;
+  }
+  .file-status.ok  { background: rgba(52,211,153,.1); color: var(--accent2); display: block; }
+  .file-status.err { background: rgba(239,68,68,.1);  color: var(--danger);  display: block; }
+
+  .upload-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  /* ── PARAMS TABS ── */
+  .tab-bar {
+    display: flex; gap: 2px;
+    background: var(--bg);
+    border-radius: 8px;
+    padding: 4px;
+    margin-bottom: 20px;
+    flex-wrap: wrap;
+  }
+  .tab-btn {
+    flex: 1;
+    min-width: 80px;
+    background: transparent;
+    border: none;
+    color: var(--muted);
+    padding: 7px 10px;
+    border-radius: 6px;
+    font-family: var(--sans);
+    font-size: .78rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: background .15s, color .15s;
+    white-space: nowrap;
+  }
+  .tab-btn.active {
+    background: var(--surface);
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+
+  /* ── PARAM GRID ── */
+  .param-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .param-group { display: flex; flex-direction: column; gap: 5px; }
+  .param-group.full { grid-column: 1 / -1; }
+  .param-group label { font-size: .76rem; color: var(--muted); }
+  .param-group input {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 8px 10px;
+    color: var(--text);
+    font-family: var(--mono);
+    font-size: .84rem;
+    transition: border-color .15s;
+    width: 100%;
+  }
+  .param-group input:focus { outline: none; border-color: var(--accent); }
+  .param-section-title {
+    grid-column: 1 / -1;
+    font-size: .72rem;
+    font-family: var(--mono);
+    color: var(--accent);
+    text-transform: uppercase;
+    letter-spacing: .08em;
+    padding-top: 8px;
+    border-top: 1px solid var(--border);
+    margin-top: 4px;
+  }
+  .param-section-title:first-child { border-top: none; padding-top: 0; margin-top: 0; }
+
+  /* ── RESULTS PLACEHOLDER ── */
+  .results-placeholder {
+    border: 2px dashed var(--border);
+    border-radius: 12px;
+    padding: 48px;
+    text-align: center;
+    color: var(--muted);
+  }
+  .results-placeholder .icon { font-size: 2.5rem; margin-bottom: 12px; }
+  .results-placeholder h3 { font-size: .95rem; font-weight: 500; margin-bottom: 6px; color: var(--text); }
+  .results-placeholder p  { font-size: .8rem; }
+
+  /* ── SCROLLBAR ── */
+  ::-webkit-scrollbar { width: 6px; }
+  ::-webkit-scrollbar-track { background: var(--bg); }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+</style>
+</head>
+<body>
+
+<!-- ── HEADER ── -->
+<header>
+  <div class="logo">🚌</div>
+  <div>
+    <h1>MIS Fleet Analysis Tool</h1>
+    <p>Autoguidovie · TCO + Emissions Dashboard</p>
+  </div>
+  <span class="version-badge">v1.0 · Phase 1</span>
+</header>
+
+<div class="main">
+
+  <!-- ── SIDEBAR ── -->
+  <aside class="sidebar">
+    <div class="sidebar-section">
+      <div class="sidebar-label">Steps</div>
+
+      <div class="step active" id="step1-indicator">
+        <div class="step-num">1</div>
+        <div>
+          <div class="step-title">Load Data</div>
+          <div class="step-desc">Fleet & route CSV files</div>
+        </div>
+      </div>
+
+      <div class="step" id="step2-indicator">
+        <div class="step-num">2</div>
+        <div>
+          <div class="step-title">Parameters</div>
+          <div class="step-desc">Prices, emissions, CAPEX</div>
+        </div>
+      </div>
+
+      <div class="step" id="step3-indicator">
+        <div class="step-num">3</div>
+        <div>
+          <div class="step-title">Results</div>
+          <div class="step-desc">Charts & KPIs</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Status info -->
+    <div class="sidebar-section" style="margin-top:auto; padding-top:16px; border-top:1px solid var(--border);">
+      <div class="sidebar-label">Status</div>
+      <div id="status-fleet"  style="font-size:.76rem; color:var(--muted); padding:4px 0;">⬜ Waiting for fleet CSV</div>
+      <div id="status-routes" style="font-size:.76rem; color:var(--muted); padding:4px 0;">⬜ Waiting for routes CSV</div>
+      <div id="status-params" style="font-size:.76rem; color:var(--muted); padding:4px 0;">⬜ Parameters not set</div>
+    </div>
+
+    <button class="run-btn" id="run-btn" disabled>
+      ▶ Run Analysis
+    </button>
+    <button class="run-btn" id="export-btn" disabled style="margin-top:8px; background:#059669;">
+      ⬇ Export to Excel
+    </button>
+    <div style="padding:8px 16px; font-size:.72rem; color:var(--muted); text-align:center;">
+      Active once both CSVs are loaded
+    </div>
+  </aside>
+
+  <!-- ── CONTENT ── -->
+  <main class="content">
+
+    <!-- ── STEP 1: FILE UPLOAD ── -->
+    <div class="card">
+      <div class="card-header">
+        <span style="font-size:1.1rem">📂</span>
+        <h2>Step 1 — Data Files</h2>
+        <p>CSV format · semicolon separator · comma decimal</p>
+      </div>
+      <div class="card-body">
+        <div class="upload-grid">
+
+          <!-- Fleet CSV -->
+          <div>
+            <div class="upload-area" id="drop-fleet">
+              <input type="file" accept=".csv" id="file-fleet">
+              <div class="upload-icon">🚌</div>
+              <h3>Fleet Data</h3>
+              <p>OG Excel.csv</p>
+              <p style="font-size:.7rem; margin-top:4px; opacity:.6">Prodotto Trazione, Lunghezza, Consumo, Data Immatricolazione, Manutenzione…</p>
+            </div>
+            <div class="file-status" id="status-fleet-box"></div>
+          </div>
+
+          <!-- Routes CSV -->
+          <div>
+            <div class="upload-area" id="drop-routes">
+              <input type="file" accept=".csv" id="file-routes">
+              <div class="upload-icon">🗺️</div>
+              <h3>Route Data</h3>
+              <p>Bus_Route_Concurrency_Analysis.csv</p>
+              <p style="font-size:.7rem; margin-top:4px; opacity:.6">Bus route concurrency analysis…</p>
+            </div>
+            <div class="file-status" id="status-routes-box"></div>
+          </div>
+
+        </div>
+      </div>
+    </div>
+
+    <!-- ── STEP 2: PARAMETERS ── -->
+    <div class="card">
+      <div class="card-header">
+        <span style="font-size:1.1rem">⚙️</span>
+        <h2>Step 2 — Parameters</h2>
+        <p>Default values pre-loaded · edit as needed</p>
+      </div>
+      <div class="card-body">
+
+        <div class="tab-bar">
+          <button class="tab-btn active" data-tab="fuel">⛽ Fuel</button>
+          <button class="tab-btn" data-tab="emissions">🌿 Emissions</button>
+          <button class="tab-btn" data-tab="capex">🏗️ CAPEX</button>
+        </div>
+
+        <!-- TAB: Fuel -->
+        <div class="tab-panel active" id="tab-fuel">
+          <div class="param-grid">
+            <div class="param-section-title">Fuel / Energy Prices (€/unit)</div>
+            <div class="param-group">
+              <label>GASOLIO / HVO (€/litre)</label>
+              <input type="number" id="p-price-hvo"      value="1.55" step="0.001">
+            </div>
+            <div class="param-group">
+              <label>GASOLIO (€/litre)</label>
+              <input type="number" id="p-price-gasolio"  value="1.55" step="0.001">
+            </div>
+            <div class="param-group">
+              <label>METANO (€/kg)</label>
+              <input type="number" id="p-price-metano"   value="0.95"  step="0.01">
+            </div>
+            <div class="param-group">
+              <label>ENERGIA ELETTRICA (€/kWh)</label>
+              <input type="number" id="p-price-elec"     value="0.24"  step="0.01">
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: Emissions -->
+        <div class="tab-panel" id="tab-emissions">
+          <div class="param-grid">
+            <div class="param-section-title">ETS2 Carbon Price</div>
+            <div class="param-group">
+              <label>ETS2 Price (€/tonCO₂)</label>
+              <input type="number" id="p-ets2"            value="80"    step="1">
+            </div>
+            <div class="param-group"></div>
+
+            <div class="param-section-title">TTW Emission Factors (gCO₂/unit)</div>
+            <div class="param-group">
+              <label>GASOLIO/HVO TTW</label>
+              <input type="number" id="p-ttw-hvo"         value="2376">
+            </div>
+            <div class="param-group">
+              <label>GASOLIO TTW</label>
+              <input type="number" id="p-ttw-gasolio"     value="2640">
+            </div>
+            <div class="param-group">
+              <label>METANO TTW</label>
+              <input type="number" id="p-ttw-metano"      value="2750">
+            </div>
+            <div class="param-group">
+              <label>ELECTRIC TTW</label>
+              <input type="number" id="p-ttw-elec"        value="0">
+            </div>
+
+            <div class="param-section-title">WTT Emission Factors (gCO₂/unit)</div>
+            <div class="param-group">
+              <label>GASOLIO/HVO WTT</label>
+              <input type="number" id="p-wtt-hvo"         value="440">
+            </div>
+            <div class="param-group">
+              <label>GASOLIO WTT</label>
+              <input type="number" id="p-wtt-gasolio"     value="465">
+            </div>
+            <div class="param-group">
+              <label>METANO WTT</label>
+              <input type="number" id="p-wtt-metano"      value="397">
+            </div>
+            <div class="param-group">
+              <label>ELECTRIC WTT</label>
+              <input type="number" id="p-wtt-elec"        value="311">
+            </div>
+          </div>
+        </div>
+
+        <!-- TAB: CAPEX -->
+        <div class="tab-panel" id="tab-capex">
+          <div class="param-grid">
+            <div class="param-section-title">CAPEX — 12m Standard Bus (€)</div>
+            <div class="param-group">
+              <label>GASOLIO / HVO (€)</label>
+              <input type="number" id="p-capex-diesel"    value="235000">
+            </div>
+            <div class="param-group">
+              <label>ELECTRIC (€)</label>
+              <input type="number" id="p-capex-elec"      value="460000">
+            </div>
+            <div class="param-group">
+              <label>METANO (€)</label>
+              <input type="number" id="p-capex-cng"       value="290000">
+            </div>
+            <div class="param-group">
+              <label>Amortisation period (years)</label>
+              <input type="number" id="p-capex-life"      value="15">
+            </div>
+
+            <div class="param-section-title">Infrastructure Costs</div>
+            <div class="param-group">
+              <label>EV Charging Station (€)</label>
+              <input type="number" id="p-infra-ev"        value="50000">
+            </div>
+            <div class="param-group">
+              <label>CNG Station (€)</label>
+              <input type="number" id="p-infra-cng"       value="20000">
+            </div>
+            <div class="param-group">
+              <label>Diesel Annual Infra Cost (€)</label>
+              <input type="number" id="p-infra-diesel"    value="3000">
+            </div>
+            <div class="param-group">
+              <label>Infrastructure Lifetime (years)</label>
+              <input type="number" id="p-infra-life"      value="15">
+            </div>
+            <div class="param-group">
+              <label>CNG Energy Content (kWh/kg)</label>
+              <input type="number" id="p-cng-energy"      value="13.9"  step="0.1">
+            </div>
+            <div class="param-group">
+              <label>CNG Vessel Cost (€ / 4 years)</label>
+              <input type="number" id="p-cng-vessel"      value="2500">
+            </div>
+            <div class="param-section-title">Insurance</div>
+            <div class="param-group">
+              <label>Insurance Cost (€/bus/year)</label>
+              <input type="number" id="p-insurance" value="2400" step="100">
+            </div>
+            <div class="param-section-title">General</div>
+            <div class="param-group">
+              <label>Baseline Year</label>
+              <input type="number" id="p-baseline-year" value="2026">
+            </div>
+            <div class="param-group">
+              <label>Default EV Consumption (km/kWh)</label>
+              <input type="number" id="p-ev-cons" value="2.5" step="0.1">
+            </div>
+          </div>
+        </div>
+
+      </div>
+    </div>
+
+    <!-- ── STEP 3: RESULTS (PLACEHOLDER) ── -->
+    <div class="card">
+      <div class="card-header">
+        <span style="font-size:1.1rem">📊</span>
+        <h2>Step 3 — Results</h2>
+        <p>Appears here after running the analysis</p>
+      </div>
+      <div class="card-body" id="results-body">
+        <div class="results-placeholder">
+          <div class="icon">📈</div>
+          <h3>No results yet</h3>
+          <p>Load both CSV files and click "Run Analysis".</p>
+          <p style="margin-top:6px; font-size:.74rem; font-family:var(--mono); color:var(--accent)">
+            → TCO Breakeven · Cost Breakdown · Scenario Comparison
+          </p>
+        </div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
+<script>
+// ═══════════════════════════════════════════════════════════════════════════
+//  MIS FLEET ANALYSIS TOOL — Phase 2: Full Calculation Engine
+// ═══════════════════════════════════════════════════════════════════════════
+
+// ── TAB SWITCHING ──────────────────────────────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    const target = btn.dataset.tab;
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + target).classList.add('active');
+  });
+});
+
+// ── FILE UPLOAD STATE ──────────────────────────────────────────────────────
+let fleetData  = null;
+let routesData = null;
+let chartInstances = {};
+
+function handleFileUpload(inputId, statusBoxId, sidebarId, stateKey) {
+  const input     = document.getElementById(inputId);
+  const statusBox = document.getElementById(statusBoxId);
+  const sidebar   = document.getElementById(sidebarId);
+  input.addEventListener('change', (e) => {
+    const file = e.target.files[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = (ev) => {
+      const text = ev.target.result.replace(/^\uFEFF/, ''); // strip BOM
+      if (stateKey === 'fleet')  fleetData  = text;
+      if (stateKey === 'routes') routesData = text;
+
+      if (stateKey === 'fleet') {
+        const issues = validateFleetCSV(text);
+        if (issues.errors.length > 0) {
+          statusBox.className = 'file-status err';
+          statusBox.innerHTML = `✖ ${file.name} — missing required columns:<br><b>${issues.errors.join(', ')}</b>`;
+          sidebar.textContent = '❌ Fleet CSV invalid';
+          sidebar.style.color = 'var(--danger)';
+          fleetData = null;
+          return;
+        }
+        const warnHtml = issues.warnings.length
+          ? `<br><span style="color:#d97706">⚠ ${issues.warnings.join(' · ')}</span>` : '';
+        const infoHtml = issues.info.length
+          ? `<span style="color:#94a3b8"> · ${issues.info.join(' · ')}</span>` : '';
+        statusBox.className = 'file-status ok';
+        statusBox.innerHTML = `✔ ${file.name} &nbsp;(${issues.rowCount} buses · ${(file.size/1024).toFixed(1)} KB)${infoHtml}${warnHtml}`;
+      } else {
+        statusBox.className = 'file-status ok';
+        statusBox.textContent = `✔ ${file.name}  (${(file.size/1024).toFixed(1)} KB)`;
+      }
+
+      sidebar.textContent = `✅ ${stateKey === 'fleet' ? 'Fleet' : 'Routes'} CSV loaded`;
+      sidebar.style.color = 'var(--accent2)';
+      checkReady();
+    };
+    reader.onerror = () => { statusBox.className = 'file-status err'; statusBox.textContent = '✖ Could not read file'; };
+    reader.readAsText(file, 'utf-8');
+  });
+}
+handleFileUpload('file-fleet',  'status-fleet-box',  'status-fleet',  'fleet');
+handleFileUpload('file-routes', 'status-routes-box', 'status-routes', 'routes');
+
+// ── FLEET CSV VALIDATION ───────────────────────────────────────────────────
+function validateFleetCSV(text) {
+  const REQUIRED = [
+    'Prodotto Trazione',
+    'Consumo carburante [km/l] o [km/kg] o [km/kWh]',
+    'Data Immatricolazione',
+    'Manutenzione',
+    'Costo manutenzione interna [€/km]',
+    'Famiglia Targa 1',
+    'Matricola Veicolo',
+  ];
+  const KNOWN_TRACTIONS = ['GASOLIO/HVO','GASOLIO','METANO','ENERGIA ELETTRICA'];
+  const SEP_LABELS = { ';':'semicolon', ',':'comma', '\t':'tab', '|':'pipe' };
+
+  const sep     = detectSeparator(text);
+  const lines   = text.trim().split(/\r?\n/);
+  const headers = lines[0].split(sep).map(h => h.trim());
+  const rows    = lines.slice(1).filter(l => l.trim());
+
+  const errors   = REQUIRED.filter(col => !headers.includes(col));
+  const warnings = [];
+  const info     = [`separator: ${SEP_LABELS[sep] || sep}`];
+
+  if (errors.length === 0 && rows.length > 0) {
+    // Check traction type values
+    const tractIdx = headers.indexOf('Prodotto Trazione');
+    const tractions = new Set(rows.map(r => r.split(sep)[tractIdx]?.trim()).filter(Boolean));
+    const unknown = [...tractions].filter(t => !KNOWN_TRACTIONS.includes(t));
+    if (unknown.length) warnings.push(`Unknown traction types: ${unknown.join(', ')}`);
+
+    // Check decimal separator
+    const consIdx = headers.indexOf('Consumo carburante [km/l] o [km/kg] o [km/kWh]');
+    const sample  = rows[0].split(sep)[consIdx]?.trim() || '';
+    if (sample.includes('.') && !sample.includes(',')) {
+      warnings.push('Decimals use "." — tool expects "," (values may be misread)');
+    }
+  }
+
+  return { errors, warnings, info, rowCount: rows.length };
+}
+
+['drop-fleet', 'drop-routes'].forEach(id => {
+  const area = document.getElementById(id);
+  area.addEventListener('dragover', e => { e.preventDefault(); area.classList.add('drag-over'); });
+  area.addEventListener('dragleave', () => area.classList.remove('drag-over'));
+  area.addEventListener('drop', e => {
+    e.preventDefault(); area.classList.remove('drag-over');
+    const fi = area.querySelector('input[type=file]');
+    const dt = new DataTransfer(); dt.items.add(e.dataTransfer.files[0]);
+    fi.files = dt.files; fi.dispatchEvent(new Event('change'));
+  });
+});
+
+function checkReady() {
+  const btn = document.getElementById('run-btn');
+  if (fleetData && routesData) {
+    btn.disabled = false;
+    document.getElementById('status-params').textContent = '✅ Parameters ready';
+    document.getElementById('status-params').style.color = 'var(--accent2)';
+  }
+}
+
+// ── SEPARATOR AUTO-DETECTION ───────────────────────────────────────────────
+function detectSeparator(text) {
+  const firstLine = text.split(/\r?\n/)[0];
+  const counts = {
+    ';': (firstLine.match(/;/g) || []).length,
+    ',': (firstLine.match(/,/g) || []).length,
+    '\t': (firstLine.match(/\t/g) || []).length,
+    '|': (firstLine.match(/\|/g) || []).length,
+  };
+  return Object.entries(counts).sort((a, b) => b[1] - a[1])[0][0];
+}
+
+// ── CSV PARSER ─────────────────────────────────────────────────────────────
+function parseCSV(text, sep = null) {
+  sep = sep || detectSeparator(text);
+  const lines = text.trim().split(/\r?\n/);
+  const headers = lines[0].split(sep).map(h => h.trim());
+  return lines.slice(1).map(line => {
+    const vals = line.split(sep);
+    const obj = {};
+    headers.forEach((h, i) => { obj[h] = (vals[i] || '').trim(); });
+    return obj;
+  }).filter(r => Object.values(r).some(v => v !== ''));
+}
+
+function toFloat(str) {
+  if (str == null) return NaN;
+  return parseFloat(String(str).replace(',', '.'));
+}
+
+// ── ITALIAN MONTH → DATE PARSE ─────────────────────────────────────────────
+const MONTH_MAP = { gen:0,feb:1,mar:2,apr:3,mag:4,giu:5,lug:6,ago:7,set:8,ott:9,nov:10,dic:11 };
+function parseItalianDate(s) {
+  if (!s) return null;
+  const parts = s.trim().split(/\s+/);
+  if (parts.length < 3) return null;
+  const day   = parseInt(parts[0]);
+  const month = MONTH_MAP[parts[1].toLowerCase()];
+  const year  = parseInt(parts[2]);
+  if (isNaN(day) || month === undefined || isNaN(year)) return null;
+  return new Date(year, month, day);
+}
+
+// ── MAINTENANCE LOOKUP TABLE ───────────────────────────────────────────────
+// Rows: Full Service C1..C7 | Cols: age 1..12
+const MAINT_TABLE = {
+  'Full Service C1': [0.073,0.073,0.209,0.209,0.209,0.209,0.250,0.250,0.250,0.250,0.219,0.219],
+  'Full Service C2': [0.020,0.020,0.219,0.219,0.219,0.249,0.249,0.249,0.254,0.254,0.254,0.254],
+  'Full Service C3': [0.020,0.020,0.135,0.135,0.225,0.225,0.281,0.281,0.000,0.000,0.000,0.000],
+  'Full Service C4': [0.020,0.020,0.292,0.292,0.292,0.364,0.364,0.364,0.000,0.000,0.000,0.000],
+  'Full Service C5': [0.020,0.020,0.245,0.245,0.245,0.310,0.310,0.310,0.000,0.000,0.000,0.000],
+  'Full Service C6': [0.020,0.020,0.205,0.205,0.230,0.230,0.265,0.265,0.000,0.000,0.000,0.000],
+  'Full Service C7': [0.020,0.020,0.205,0.205,0.240,0.240,0.270,0.270,0.000,0.000,0.000,0.000],
+};
+function getMaintenanceFee(serviceType, age) {
+  if (!serviceType || serviceType.toLowerCase().includes('interna')) return 0;
+  const row = MAINT_TABLE[serviceType];
+  if (!row) return 0;
+  if (age < 1 || age > 12) return 0;
+  return row[age - 1];
+}
+
+// ── GET PARAMETERS FROM UI ─────────────────────────────────────────────────
+function getParams() {
+  const v = id => parseFloat(document.getElementById(id).value);
+  return {
+    baselineYear: parseInt(document.getElementById('p-baseline-year').value),
+    ageBabyMax:   8,
+    ageAdultMax:  12,
+    rangeBaby:    50000,
+    rangeAdult:   40000,
+    rangeOld:     27000,
+    fuelPrice: {
+      'GASOLIO/HVO':      v('p-price-hvo'),
+      'GASOLIO':          v('p-price-gasolio'),
+      'METANO':           v('p-price-metano'),
+      'ENERGIA ELETTRICA':v('p-price-elec'),
+    },
+    ttw: {
+      'GASOLIO/HVO':      v('p-ttw-hvo'),
+      'GASOLIO':          v('p-ttw-gasolio'),
+      'METANO':           v('p-ttw-metano'),
+      'ENERGIA ELETTRICA':v('p-ttw-elec'),
+    },
+    wtt: {
+      'GASOLIO/HVO':      v('p-wtt-hvo'),
+      'GASOLIO':          v('p-wtt-gasolio'),
+      'METANO':           v('p-wtt-metano'),
+      'ENERGIA ELETTRICA':v('p-wtt-elec'),
+    },
+    ets2PerTon:    v('p-ets2'),
+    capex: {
+      'GASOLIO/HVO':      v('p-capex-diesel'),
+      'GASOLIO':          v('p-capex-diesel'),
+      'METANO':           v('p-capex-cng'),
+      'ENERGIA ELETTRICA':v('p-capex-elec'),
+    },
+    capexLife:     v('p-capex-life'),
+    infraEV:       v('p-infra-ev'),
+    infraCNG:      v('p-infra-cng'),
+    infraDiesel:   v('p-infra-diesel'),
+    infraLife:     v('p-infra-life'),
+    cngVessel:     v('p-cng-vessel'),
+    cngEnergyContent: v('p-cng-energy'),
+    evConsDefault: v('p-ev-cons'),
+    insurancePerBus: v('p-insurance'),
+  };
+}
+
+// ── DRIVING RANGE BY AGE ───────────────────────────────────────────────────
+function getDrivingRange(age, p) {
+  if (age <= p.ageBabyMax)  return p.rangeBaby;
+  if (age <= p.ageAdultMax) return p.rangeAdult;
+  return p.rangeOld;
+}
+
+// ── COST CALCULATIONS PER BUS ──────────────────────────────────────────────
+function calcBusCosts(bus, p, avgConsumption) {
+  const traction = bus['Prodotto Trazione'];
+
+  // Individual consumption (kept for display/reference)
+  const consumption = toFloat(bus['Consumo carburante [km/l] o [km/kg] o [km/kWh]']) ||
+                      (traction === 'ENERGIA ELETTRICA' ? p.evConsDefault : 3.0);
+
+  // Fleet-wide average consumption per traction type (notebook methodology)
+  const cons = (avgConsumption && avgConsumption[traction]) ? avgConsumption[traction] : consumption;
+
+  const dateReg = parseItalianDate(bus['Data Immatricolazione']);
+  const regYear = dateReg ? dateReg.getFullYear() : p.baselineYear;
+  const age     = Math.max(0, p.baselineYear - regYear);
+  const range   = getDrivingRange(age, p);
+
+  // Fuel cost €/km — uses fleet-avg consumption
+  const fuelPrice  = p.fuelPrice[traction] || 0;
+  const fuelCostKm = cons > 0 ? fuelPrice / cons : 0;
+
+  // Maintenance €/km — uses individual bus contract (unchanged)
+  const fsType  = bus['Manutenzione'] || '';
+  const fsFee   = getMaintenanceFee(fsType, age);
+  const interna = toFloat(bus['Costo manutenzione interna [€/km]']) || 0;
+  const maintKm = fsFee + interna;
+
+  // CAPEX €/km
+  const capexTotal = p.capex[traction] || 0;
+  const capexKm    = capexTotal / (p.capexLife * range);
+
+  // Infrastructure €/km — uses fleet-avg consumption for CNG pumping
+  let infraKm = 0;
+  if (traction === 'ENERGIA ELETTRICA') {
+    infraKm = p.infraEV / p.infraLife / range;
+  } else if (traction === 'METANO') {
+    const stationKm = p.infraCNG / p.infraLife / range;
+    const cngPerKm  = cons > 0 ? 1 / cons : 0;
+    const pumpingKm = cngPerKm * p.cngEnergyContent * 0.040 * (p.fuelPrice['ENERGIA ELETTRICA'] || 0.24);
+    const vesselKm  = (age > 0 && age % 4 === 0) ? p.cngVessel / range : 0;
+    infraKm = stationKm + pumpingKm + vesselKm;
+  } else {
+    infraKm = p.infraDiesel / range;
+  }
+
+  // WTW emissions — uses per-bus consumption (notebook: WTW_gCO2_per_km uses individual cons)
+  const ttw        = p.ttw[traction] || 0;
+  const wtt        = p.wtt[traction] || 0;
+  const wtwGco2Km  = consumption > 0 ? (ttw + wtt) / consumption : 0;  // per-bus
+  const ets2PerGco2 = p.ets2PerTon / 1_000_000;
+  // ETS2 cost uses fleet-avg consumption (same as notebook emission_cost_km)
+  const wtwGco2KmAvg = cons > 0 ? (ttw + wtt) / cons : 0;
+  const ets2Km     = wtwGco2KmAvg * ets2PerGco2;
+
+  // Insurance — computed for display in cost breakdown but NOT in totalKm
+  const insuranceKm = p.insurancePerBus / range;
+
+  // totalKm = Fuel + Maint + CAPEX + Infra + ETS2 + Insurance
+  const totalKm = fuelCostKm + maintKm + capexKm + infraKm + ets2Km + insuranceKm;
+
+  return {
+    ...bus,
+    age, range, fuelCostKm, maintKm, capexKm, infraKm, ets2Km, insuranceKm, totalKm,
+    wtwGco2Km, consumption,
+  };
+}
+
+// ── ASSIGNMENT SCENARIO — 3-pass famiglia matching (mirrors notebook) ──────
+function assignBuses(fleet, routes, sortKey) {
+  const LINEA_TO_FAMIGLIA = { 'Urbana':'Urbano', 'Suburbana':'Suburbano', 'Interurbana':'Interurbano' };
+  const EXCLUDE = ['Scuola Bus', 'Noleggio Con Conducente'];
+
+  // Exclude special bus types from assignment pool
+  const filtered = fleet.filter(b => !EXCLUDE.includes(b['Famiglia Targa 1']));
+
+  // Sort by sortKey ascending (cheapest or cleanest first)
+  const sorted = [...filtered].sort((a, b) => a[sortKey] - b[sortKey]);
+
+  // Sort routes: Urbana first → Suburbana → Interurbana, then by intensity desc within type
+  const typeOrder = { 'Urbana': 0, 'Suburbana': 1, 'Interurbana': 2 };
+  const sortedRoutes = [...routes]
+    .filter(r => r['Codice Percorso'])
+    .map(r => {
+      const len  = toFloat(String(r['Lunghezza']).replace(',', '.')) || 0;
+      const runs = toFloat(r['Total_Runs']) || 0;
+      const need = toFloat(r['Max_Simultaneous_Buses']) || 1;
+      return { ...r, _intensity: (len * runs) / need };
+    })
+    .sort((a, b) => {
+      const ta = typeOrder[a['Tipo Linea']] ?? 3;
+      const tb = typeOrder[b['Tipo Linea']] ?? 3;
+      return ta !== tb ? ta - tb : b._intensity - a._intensity;
+    });
+
+  // Split fleet: first 163 = primary pool, rest = leftover pool (notebook logic)
+  const primary163 = sorted.slice(0, 163);
+  const leftover   = sorted.slice(163);
+
+  const assignedIds = new Set();
+  const assigned    = [];
+  const unfilled1   = [];
+
+  // Helper: build pools by famiglia
+  function buildPools(buses) {
+    const pools = { Urbano: [], Suburbano: [], Interurbano: [] };
+    buses.forEach(b => { if (pools[b['Famiglia Targa 1']]) pools[b['Famiglia Targa 1']].push(b); });
+    return pools;
+  }
+
+  // ── PASS 1: primary 163, famiglia match ──
+  const pools1 = buildPools(primary163);
+  const ptrs1  = { Urbano: 0, Suburbano: 0, Interurbano: 0 };
+
+  sortedRoutes.forEach(route => {
+    const code    = route['Codice Percorso'];
+    const lineType = route['Tipo Linea'];
+    const need    = Math.round(toFloat(route['Max_Simultaneous_Buses']) || 1);
+    const fam     = LINEA_TO_FAMIGLIA[lineType] || 'Interurbano';
+    const pool    = pools1[fam] || [];
+
+    for (let i = 0; i < need; i++) {
+      if (ptrs1[fam] < pool.length) {
+        const bus = pool[ptrs1[fam]++];
+        assignedIds.add(bus['Matricola Veicolo']);
+        assigned.push({ ...bus, role: 'Primary', route: code, passNote: 'Pass1' });
+      } else {
+        unfilled1.push({ code, lineType, fam });
+      }
+    }
+  });
+
+  // ── PASS 2: leftover, famiglia match ──
+  const lo2    = leftover.filter(b => !assignedIds.has(b['Matricola Veicolo']));
+  const pools2 = buildPools(lo2);
+  const ptrs2  = { Urbano: 0, Suburbano: 0, Interurbano: 0 };
+  const unfilled2 = [];
+
+  unfilled1.forEach(slot => {
+    const pool = pools2[slot.fam] || [];
+    if (ptrs2[slot.fam] < pool.length) {
+      const bus = pool[ptrs2[slot.fam]++];
+      assignedIds.add(bus['Matricola Veicolo']);
+      assigned.push({ ...bus, role: 'Primary', route: slot.code, passNote: 'Pass2' });
+    } else {
+      unfilled2.push(slot);
+    }
+  });
+
+  // ── PASS 3: leftover, any famiglia ──
+  const lo3 = leftover.filter(b => !assignedIds.has(b['Matricola Veicolo']));
+  let pAny  = 0;
+  unfilled2.forEach(slot => {
+    if (pAny < lo3.length) {
+      const bus = lo3[pAny++];
+      assignedIds.add(bus['Matricola Veicolo']);
+      assigned.push({ ...bus, role: 'Primary', route: slot.code, passNote: 'Pass3' });
+    }
+  });
+
+  // All unassigned (incl. excluded types) → Reserve
+  fleet.forEach(b => {
+    if (!assignedIds.has(b['Matricola Veicolo'])) {
+      assigned.push({ ...b, role: 'Reserve', route: null, passNote: '' });
+    }
+  });
+
+  return assigned;
+}
+
+// ── KPI SUMMARY ────────────────────────────────────────────────────────────
+function computeKPIs(assignment) {
+  const primary = assignment.filter(b => b.role === 'Primary');
+  const totalCostEur  = primary.reduce((s, b) => s + b.totalKm * b.range, 0);
+  const totalEmTon    = primary.reduce((s, b) => s + b.wtwGco2Km / 1e6 * b.range, 0);
+  const avgCostKm     = primary.reduce((s, b) => s + b.totalKm, 0) / primary.length;
+  const avgGco2Km     = primary.reduce((s, b) => s + b.wtwGco2Km, 0) / primary.length;
+  return { totalCostEur, totalEmTon, avgCostKm, avgGco2Km, n: primary.length };
+}
+
+function computeKPIsWithEts2(assignment, ets2PerTon) {
+  const primary = assignment.filter(b => b.role === 'Primary');
+  const ets2PerGco2 = ets2PerTon / 1_000_000;
+  let totalCost = 0, totalEm = 0, sumCostKm = 0, sumGco2 = 0;
+  primary.forEach(b => {
+    const newEts2Km  = b.wtwGco2Km * ets2PerGco2;
+    const newTotalKm = b.fuelCostKm + b.maintKm + b.capexKm + b.infraKm + newEts2Km + b.insuranceKm;
+    totalCost += newTotalKm * b.range;
+    totalEm   += b.wtwGco2Km / 1e6 * b.range;
+    sumCostKm += newTotalKm;
+    sumGco2   += b.wtwGco2Km;
+  });
+  return {
+    totalCostEur: totalCost,
+    totalEmTon:   totalEm,
+    avgCostKm:    sumCostKm / primary.length,
+    avgGco2Km:    sumGco2  / primary.length,
+    n: primary.length,
+  };
+}
+
+function computeCostSplit(assignment) {
+  const primary = assignment.filter(b => b.role === 'Primary');
+  if (!primary.length) return null;
+  const avg = k => primary.reduce((s, b) => s + b[k], 0) / primary.length;
+  const fuel      = avg('fuelCostKm');
+  const maint     = avg('maintKm');
+  const capex     = avg('capexKm');
+  const infra     = avg('infraKm');
+  const ets2      = avg('ets2Km');
+  const insurance = avg('insuranceKm');
+  const total = fuel + maint + capex + infra + ets2 + insurance;
+  const pct   = v => total > 0 ? (v / total * 100).toFixed(1) : '0.0';
+  return { fuel, maint, capex, infra, ets2, insurance, total,
+           pctFuel: pct(fuel), pctMaint: pct(maint), pctCapex: pct(capex),
+           pctInfra: pct(infra), pctEts2: pct(ets2), pctInsurance: pct(insurance) };
+}
+
+// ── GROUP BY TRACTION ──────────────────────────────────────────────────────
+function groupByTraction(assignment) {
+  return groupByTractionScope(assignment, 'primary');
+}
+
+function groupByTractionFull(assignment) {
+  return groupByTractionScope(assignment, 'full');
+}
+
+function groupByTractionScope(assignment, scope) {
+  const tractions = ['GASOLIO/HVO','GASOLIO','METANO','ENERGIA ELETTRICA'];
+  const buses_in  = scope === 'primary'
+    ? assignment.filter(b => b.role === 'Primary')
+    : assignment;
+  const result = {};
+  tractions.forEach(t => {
+    const buses = buses_in.filter(b => b['Prodotto Trazione'] === t);
+    if (buses.length === 0) { result[t] = null; return; }
+    result[t] = {
+      count:        buses.length,
+      avgFuel:      buses.reduce((s,b) => s + b.fuelCostKm,   0) / buses.length,
+      avgMaint:     buses.reduce((s,b) => s + b.maintKm,      0) / buses.length,
+      avgCapex:     buses.reduce((s,b) => s + b.capexKm,      0) / buses.length,
+      avgInfra:     buses.reduce((s,b) => s + b.infraKm,      0) / buses.length,
+      avgEts2:      buses.reduce((s,b) => s + b.ets2Km,       0) / buses.length,
+      avgInsurance: buses.reduce((s,b) => s + b.insuranceKm,  0) / buses.length,
+      avgTotal:     buses.reduce((s,b) => s + b.totalKm,      0) / buses.length,
+      avgGco2:      buses.reduce((s,b) => s + b.wtwGco2Km,    0) / buses.length,
+    };
+  });
+  return result;
+}
+
+// ── CHART HELPERS ──────────────────────────────────────────────────────────
+const COLORS = {
+  'GASOLIO/HVO':       '#E24B4A',
+  'GASOLIO':           '#f97316',
+  'METANO':            '#378ADD',
+  'ENERGIA ELETTRICA': '#2E7D32',
+};
+const LABEL_MAP = {
+  'GASOLIO/HVO':'DIESEL/HVO','GASOLIO':'DIESEL','METANO':'CNG','ENERGIA ELETTRICA':'ELECTRIC'
+};
+
+function destroyChart(id) {
+  if (chartInstances[id]) { chartInstances[id].destroy(); delete chartInstances[id]; }
+}
+
+// ── RENDER RESULTS ─────────────────────────────────────────────────────────
+function renderResults(econAssign, emAssign, fleet, p) {
+  // Destroy all existing chart instances before wiping the DOM
+  ['cost-breakdown','cost-breakdown-em','composition','emissions','breakeven'].forEach(destroyChart);
+
+  const econKPI  = computeKPIs(econAssign);
+  const emKPI    = computeKPIs(emAssign);
+  const econGroup     = groupByTraction(econAssign);
+  const emGroup       = groupByTraction(emAssign);
+  const econGroupFull = groupByTractionFull(econAssign);
+  const emGroupFull   = groupByTractionFull(emAssign);
+  const econSplit = computeCostSplit(econAssign);
+  const emSplit   = computeCostSplit(emAssign);
+
+  const resultsCard = document.getElementById('results-body');
+  resultsCard.innerHTML = `
+    <!-- ETS2 SENSITIVITY SLIDER -->
+    <div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:10px;padding:14px 20px;margin-bottom:18px;display:flex;align-items:center;gap:20px;flex-wrap:wrap">
+      <div style="font-size:.82rem;font-weight:600;color:#1e40af">🔁 Live ETS2 Sensitivity</div>
+      <label style="display:flex;align-items:center;gap:10px;font-size:.8rem;color:#3730a3;flex:1;min-width:200px">
+        ETS2 price:
+        <input type="range" id="live-ets2-slider" min="0" max="300" value="${Math.round(lastParams.ets2PerTon)}" step="5"
+          style="flex:1;accent-color:#2563eb">
+        <span id="live-ets2-val" style="font-family:var(--mono);font-weight:700;color:#1e40af;min-width:60px">€${Math.round(lastParams.ets2PerTon)}/t</span>
+      </label>
+      <div style="font-size:.74rem;color:#6366f1">KPI cards update live · Charts update on Re-run</div>
+    </div>
+
+    <!-- KPI CARDS -->
+    <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-bottom:12px" id="kpi-grid">
+      ${kpiCardId('Total Annual Cost',   'kpi-cost', '€'+fmt(econKPI.totalCostEur,0), '€'+fmt(emKPI.totalCostEur,0), emKPI.totalCostEur < econKPI.totalCostEur)}
+      ${kpiCardId('Total Emissions',     'kpi-em',   fmt(econKPI.totalEmTon,1)+' t',   fmt(emKPI.totalEmTon,1)+' t',  emKPI.totalEmTon  < econKPI.totalEmTon)}
+      ${kpiCardId('Avg Cost / km',       'kpi-avgc', '€'+fmt(econKPI.avgCostKm,4),      '€'+fmt(emKPI.avgCostKm,4),    emKPI.avgCostKm   < econKPI.avgCostKm)}
+      ${kpiCardId('Avg gCO₂ / km',       'kpi-avge', fmt(econKPI.avgGco2Km,1)+' g',    fmt(emKPI.avgGco2Km,1)+' g',   emKPI.avgGco2Km   < econKPI.avgGco2Km)}
+    </div>
+
+    <!-- COST SPLIT CARD -->
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:20px">
+      ${costSplitCard('Economic Scenario', econSplit, 'econ')}
+      ${costSplitCard('Emission Scenario', emSplit,   'em')}
+    </div>
+
+    <!-- RESULTS TABS -->
+    <div class="res-tab-bar">
+      <button class="res-tab-btn active" data-rtab="charts">📊 Charts</button>
+      <button class="res-tab-btn" data-rtab="assignment">📋 Assignment Results</button>
+    </div>
+
+    <!-- TAB: CHARTS -->
+    <div class="res-tab-panel active" id="rtab-charts">
+
+      <!-- ROW 1: Cost Breakdown Economic + Emission -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+
+        <div class="chart-box">
+          <div class="chart-title">Cost Breakdown — Economic Scenario (€/km)</div>
+          <div style="margin-bottom:10px">
+            <button class="res-tab-btn active" id="cb-primary-btn" style="padding:4px 12px;font-size:.75rem">Primary fleet</button>
+            <button class="res-tab-btn" id="cb-full-btn" style="padding:4px 12px;font-size:.75rem">Full fleet</button>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-cost-breakdown"></canvas></div>
+        </div>
+
+        <div class="chart-box">
+          <div class="chart-title">Cost Breakdown — Emission Scenario (€/km)</div>
+          <div style="margin-bottom:10px">
+            <button class="res-tab-btn active" id="cb-primary-btn-em" style="padding:4px 12px;font-size:.75rem">Primary fleet</button>
+            <button class="res-tab-btn" id="cb-full-btn-em" style="padding:4px 12px;font-size:.75rem">Full fleet</button>
+          </div>
+          <div class="chart-wrap"><canvas id="chart-cost-breakdown-em"></canvas></div>
+        </div>
+
+      </div>
+
+      <!-- ROW 2: gCO2 + Fleet Composition -->
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:16px">
+
+        <div class="chart-box">
+          <div class="chart-title">Average gCO₂ / km by Traction <span class="scenario-tag">Both scenarios · Primary fleet</span></div>
+          <div class="chart-wrap"><canvas id="chart-emissions"></canvas></div>
+        </div>
+
+        <div class="chart-box">
+          <div class="chart-title">Fleet Composition <span class="scenario-tag">Economic vs Emission · Primary fleet</span></div>
+          <div class="chart-wrap"><canvas id="chart-composition"></canvas></div>
+        </div>
+
+      </div>
+
+      <!-- ROW 3: TCO Breakeven -->
+      <div class="chart-box" style="margin-bottom:16px">
+        <div class="chart-title">TCO Breakeven Analysis <span class="scenario-tag">Cumulative cost · age=1 bus costs (brand-new)</span></div>
+        <div style="display:flex;gap:24px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+          <label style="font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:8px">
+            EV Subsidy: <span id="subsidy-val" style="color:var(--text);font-family:var(--mono)">30%</span>
+            <input type="range" id="subsidy-slider" min="0" max="100" value="30" step="5" style="width:120px;accent-color:var(--accent)">
+          </label>
+          <label style="font-size:.78rem;color:var(--muted);display:flex;align-items:center;gap:8px">
+            ETS2 (€/ton): <span id="ets2-val" style="color:var(--text);font-family:var(--mono)">80</span>
+            <input type="range" id="ets2-slider" min="0" max="300" value="80" step="5" style="width:120px;accent-color:var(--accent2)">
+          </label>
+        </div>
+        <div class="chart-wrap-tall"><canvas id="chart-breakeven"></canvas></div>
+      </div>
+
+    </div>
+
+    <!-- TAB: ASSIGNMENT -->
+    <div class="res-tab-panel" id="rtab-assignment">
+      <div style="display:flex;gap:10px;align-items:center;margin-bottom:14px;flex-wrap:wrap">
+        <div class="res-tab-bar" style="margin:0">
+          <button class="res-tab-btn active" data-scen="econ" id="scen-econ-btn">Economic Scenario</button>
+          <button class="res-tab-btn" data-scen="em" id="scen-em-btn">Emission Scenario</button>
+        </div>
+        <!-- View sub-tabs -->
+        <div class="res-tab-bar" style="margin:0;margin-left:auto">
+          <button class="res-tab-btn active" id="view-bus-btn">🚌 By Bus</button>
+          <button class="res-tab-btn" id="view-route-btn">🗺️ By Route</button>
+        </div>
+      </div>
+
+      <!-- BY BUS VIEW -->
+      <div id="view-bus">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+          <select id="filter-role" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:.78rem;background:var(--bg);color:var(--text)">
+            <option value="all">All buses</option>
+            <option value="Primary">Primary only</option>
+            <option value="Reserve">Reserve only</option>
+          </select>
+          <select id="filter-traction" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:.78rem;background:var(--bg);color:var(--text)">
+            <option value="all">All traction types</option>
+            <option value="GASOLIO/HVO">DIESEL/HVO</option>
+            <option value="GASOLIO">DIESEL</option>
+            <option value="METANO">CNG</option>
+            <option value="ENERGIA ELETTRICA">ELECTRIC</option>
+          </select>
+          <span id="table-count" style="font-size:.76rem;color:var(--muted);font-family:var(--mono)"></span>
+        </div>
+        <div style="background:#fffbeb;border:1px solid #fde68a;border-radius:8px;padding:10px 14px;font-size:.76rem;color:#92400e;margin-bottom:12px">
+          ℹ️ <strong>Primary</strong> buses are assigned to routes based on this scenario's ranking. <strong>Reserve</strong> buses are the remainder — not needed to cover current route demand. In the Economic scenario, the cheapest buses get Primary status; in Emission, the cleanest ones do.
+        </div>
+        <div id="assignment-table-wrap" style="overflow-x:auto;border:1px solid var(--border);border-radius:8px"></div>
+      </div>
+
+      <!-- BY ROUTE VIEW -->
+      <div id="view-route" style="display:none">
+        <div style="display:flex;gap:10px;align-items:center;margin-bottom:12px;flex-wrap:wrap">
+          <select id="filter-linetype" style="padding:6px 10px;border:1px solid var(--border);border-radius:6px;font-size:.78rem;background:var(--bg);color:var(--text)">
+            <option value="all">All line types</option>
+            <option value="Interurbana">Interurbana</option>
+            <option value="Urbana">Urbana</option>
+          </select>
+          <span id="route-table-count" style="font-size:.76rem;color:var(--muted);font-family:var(--mono)"></span>
+        </div>
+        <div id="route-table-wrap" style="overflow-x:auto;border:1px solid var(--border);border-radius:8px"></div>
+      </div>
+    </div>
+  `;
+
+  // inject chart styles if not already there
+  if (!document.getElementById('chart-styles')) {
+    const s = document.createElement('style');
+    s.id = 'chart-styles';
+    s.textContent = `
+      .chart-box { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:16px; }
+      .chart-title { font-size:.82rem; font-weight:600; margin-bottom:12px; }
+      .scenario-tag { font-weight:400; color:var(--muted); font-size:.74rem; margin-left:6px; }
+      .kpi-card { background:var(--bg); border:1px solid var(--border); border-radius:10px; padding:14px 16px; }
+      .kpi-label { font-size:.72rem; color:var(--muted); margin-bottom:6px; }
+      .kpi-row { display:flex; gap:10px; }
+      .kpi-val { flex:1; }
+      .kpi-val .val { font-size:1rem; font-weight:600; font-family:var(--mono); }
+      .kpi-val .scen { font-size:.68rem; color:var(--muted); margin-top:2px; }
+      .kpi-val.better .val { color:var(--accent2); }
+      .res-tab-bar { display:flex; gap:2px; background:var(--border); border-radius:8px; padding:3px; margin-bottom:16px; width:fit-content; }
+      .res-tab-btn { background:transparent; border:none; color:var(--muted); padding:6px 16px; border-radius:6px; font-family:var(--sans); font-size:.8rem; font-weight:500; cursor:pointer; transition:background .15s,color .15s; white-space:nowrap; }
+      .res-tab-btn.active { background:var(--surface); color:var(--text); box-shadow:0 1px 3px rgba(0,0,0,.08); }
+      .res-tab-panel { display:none; }
+      .res-tab-panel.active { display:block; }
+      /* Assignment table */
+      .assign-table { width:100%; border-collapse:collapse; font-size:.76rem; }
+      .assign-table th { background:var(--border); color:var(--muted); font-weight:600; text-transform:uppercase; font-size:.68rem; letter-spacing:.05em; padding:8px 12px; text-align:left; position:sticky; top:0; white-space:nowrap; }
+      .assign-table td { padding:7px 12px; border-bottom:1px solid var(--border); white-space:nowrap; }
+      .assign-table tr:hover td { background:rgba(37,99,235,.04); }
+      .role-primary { background:#dcfce7; color:#166534; border-radius:4px; padding:2px 7px; font-size:.7rem; font-weight:600; }
+      .role-reserve { background:#f1f5f9; color:#64748b; border-radius:4px; padding:2px 7px; font-size:.7rem; font-weight:600; }
+      .traction-pill { border-radius:4px; padding:2px 7px; font-size:.7rem; font-weight:600; }
+      .t-hvo      { background:#fee2e2; color:#991b1b; }
+      .t-gasolio  { background:#ffedd5; color:#9a3412; }
+      .t-metano   { background:#dbeafe; color:#1e40af; }
+      .t-electric { background:#dcfce7; color:#166534; }
+      .chart-wrap { position:relative; height:280px; width:100%; }
+      .chart-wrap-tall { position:relative; height:420px; width:100%; }
+    `;
+    document.head.appendChild(s);
+  }
+
+  drawCostBreakdown(econGroup, 'chart-cost-breakdown');
+  drawCostBreakdown(emGroup,   'chart-cost-breakdown-em');
+  drawComposition(econGroup, emGroup);
+  drawEmissions(econGroup, emGroup);
+  bkP = p;
+  const age1Group = groupByTractionAge1(fleet, p);
+  setupBreakeven(age1Group, p);
+  setupResultsTabs();
+  setupAssignmentTable();
+  setupLiveEts2();
+  setupCostBreakdownToggles(econGroup, emGroup, econGroupFull, emGroupFull);
+}
+
+function fmt(n, dec=2) {
+  if (isNaN(n)) return '—';
+  return n.toLocaleString('en-GB', {minimumFractionDigits:dec, maximumFractionDigits:dec});
+}
+
+function kpiCardId(label, idPrefix, econVal, emVal, emBetter) {
+  return `<div class="kpi-card">
+    <div class="kpi-label">${label}</div>
+    <div class="kpi-row">
+      <div class="kpi-val ${!emBetter?'better':''}">
+        <div class="val" id="${idPrefix}-econ">${econVal}</div>
+        <div class="scen">Economic</div>
+      </div>
+      <div class="kpi-val ${emBetter?'better':''}">
+        <div class="val" id="${idPrefix}-em">${emVal}</div>
+        <div class="scen">Emission</div>
+      </div>
+    </div>
+  </div>`;
+}
+
+function costSplitCard(title, split, prefix) {
+  if (!split) return '';
+  const components = [
+    { label:'Fuel',           pct: split.pctFuel,      color:'#ef4444' },
+    { label:'CAPEX',          pct: split.pctCapex,     color:'#8b5cf6' },
+    { label:'Maintenance',    pct: split.pctMaint,     color:'#3b82f6' },
+    { label:'Infrastructure', pct: split.pctInfra,     color:'#94a3b8' },
+    { label:'ETS2',           pct: split.pctEts2,      color:'#22c55e' },
+    { label:'Insurance',      pct: split.pctInsurance, color:'#f97316' },
+  ];
+  const bar = components.map(c =>
+    `<div style="flex:${c.pct};background:${c.color};height:100%;min-width:${c.pct>0?2:0}px" title="${c.label}: ${c.pct}%"></div>`
+  ).join('');
+  const legend = components.map(c =>
+    `<div style="display:flex;align-items:center;gap:5px;font-size:.72rem;color:var(--muted)">
+      <div style="width:10px;height:10px;border-radius:2px;background:${c.color};flex-shrink:0"></div>
+      <span>${c.label}</span>
+      <span style="margin-left:auto;font-family:var(--mono);color:var(--text);font-weight:600" id="split-${prefix}-${c.label.toLowerCase().replace(' ','-')}">${c.pct}%</span>
+    </div>`
+  ).join('');
+  return `<div class="kpi-card">
+    <div class="kpi-label" style="margin-bottom:10px">Cost Components · ${title}</div>
+    <div style="display:flex;height:12px;border-radius:6px;overflow:hidden;margin-bottom:12px;gap:1px">${bar}</div>
+    <div style="display:flex;flex-direction:column;gap:5px">${legend}</div>
+  </div>`;
+}
+
+// ── LIVE ETS2 UPDATE ────────────────────────────────────────────────────────
+function setupLiveEts2() {
+  const slider = document.getElementById('live-ets2-slider');
+  if (!slider) return;
+  slider.addEventListener('input', () => {
+    const ets2 = parseInt(slider.value);
+    document.getElementById('live-ets2-val').textContent = '€'+ets2+'/t';
+    const eKPI = computeKPIsWithEts2(lastEconAssign, ets2);
+    const mKPI = computeKPIsWithEts2(lastEmAssign,   ets2);
+    const costBetter = mKPI.totalCostEur < eKPI.totalCostEur;
+    const avgcBetter = mKPI.avgCostKm    < eKPI.avgCostKm;
+    // Update card values
+    document.getElementById('kpi-cost-econ').textContent = '€'+fmt(eKPI.totalCostEur, 0);
+    document.getElementById('kpi-cost-em').textContent   = '€'+fmt(mKPI.totalCostEur, 0);
+    document.getElementById('kpi-avgc-econ').textContent = '€'+fmt(eKPI.avgCostKm, 4);
+    document.getElementById('kpi-avgc-em').textContent   = '€'+fmt(mKPI.avgCostKm, 4);
+    // Emissions unchanged by ETS2
+    // Update better/worse highlighting on cost cards
+    ['kpi-cost-econ','kpi-cost-em'].forEach(id => {
+      const el = document.getElementById(id).closest('.kpi-val');
+      if (el) el.classList.toggle('better', id.endsWith('econ') ? !costBetter : costBetter);
+    });
+    ['kpi-avgc-econ','kpi-avgc-em'].forEach(id => {
+      const el = document.getElementById(id).closest('.kpi-val');
+      if (el) el.classList.toggle('better', id.endsWith('econ') ? !avgcBetter : avgcBetter);
+    });
+    // Update ETS2 % in cost split cards
+    updateSplitPct('econ', lastEconAssign, ets2);
+    updateSplitPct('em',   lastEmAssign,   ets2);
+  });
+}
+
+function updateSplitPct(prefix, assignment, ets2PerTon) {
+  const primary = assignment.filter(b => b.role === 'Primary');
+  if (!primary.length) return;
+  const ets2PerGco2 = ets2PerTon / 1_000_000;
+  const avg = k => primary.reduce((s, b) => s + b[k], 0) / primary.length;
+  const fuel      = avg('fuelCostKm');
+  const maint     = avg('maintKm');
+  const capex     = avg('capexKm');
+  const infra     = avg('infraKm');
+  const ets2      = primary.reduce((s, b) => s + b.wtwGco2Km * ets2PerGco2, 0) / primary.length;
+  const insurance = avg('insuranceKm');
+  const total = fuel + maint + capex + infra + ets2 + insurance;
+  const pct   = v => total > 0 ? (v / total * 100).toFixed(1)+'%' : '0.0%';
+  const ids = { fuel:'fuel', maint:'maintenance', capex:'capex', infra:'infrastructure', ets2:'ets2', insurance:'insurance' };
+  Object.entries({ fuel, maint, capex, infra, ets2, insurance }).forEach(([k, v]) => {
+    const el = document.getElementById(`split-${prefix}-${ids[k]}`);
+    if (el) el.textContent = pct(v);
+  });
+}
+
+// ── CHART 1: COST BREAKDOWN ─────────────────────────────────────────────────
+function drawCostBreakdown(group, canvasId = 'chart-cost-breakdown') {
+  const chartKey = canvasId === 'chart-cost-breakdown' ? 'cost-breakdown' : 'cost-breakdown-em';
+  destroyChart(chartKey);
+  const tractions = Object.keys(group).filter(t => group[t]);
+  const labels = tractions.map(t => LABEL_MAP[t]);
+  const comps      = ['avgCapex','avgFuel','avgMaint','avgInfra','avgEts2','avgInsurance'];
+  const compLabels = ['CAPEX','Fuel','Maintenance','Infrastructure','ETS2','Insurance'];
+  const compColors = ['#8b5cf6','#ef4444','#3b82f6','#94a3b8','#22c55e','#f97316'];
+
+  const datasets = comps.map((c,i) => ({
+    label: compLabels[i],
+    data: tractions.map(t => group[t][c]),
+    backgroundColor: compColors[i],
+  }));
+
+  const ctx = document.getElementById(canvasId).getContext('2d');
+  chartInstances[chartKey] = new Chart(ctx, {
+    type: 'bar',
+    data: { labels, datasets },
+    options: {
+      plugins: { legend:{ labels:{ color:'#475569', boxWidth:12 } } },
+      scales: {
+        x: { stacked:true, min:0, ticks:{ color:'#475569' }, grid:{ color:'#e2e8f0' } },
+        y: { stacked:true, min:0, ticks:{ color:'#475569', callback: v => '€'+v.toFixed(3) }, grid:{ color:'#e2e8f0' }, title:{ display:true, text:'Cost (€/km)', color:'#475569', font:{ size:11 } } }
+      },
+      responsive:true, maintainAspectRatio:false,
+    }
+  });
+}
+
+// ── CHART 2: FLEET COMPOSITION ──────────────────────────────────────────────
+function drawComposition(econGroup, emGroup) {
+  destroyChart('composition');
+  const tractions = Object.keys(econGroup).filter(t => econGroup[t] || emGroup[t]);
+  const labels = tractions.map(t => LABEL_MAP[t]);
+
+  const ctx = document.getElementById('chart-composition').getContext('2d');
+  chartInstances['composition'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'Economic', data: tractions.map(t => econGroup[t]?.count||0), backgroundColor:'#4f8ef7', borderRadius:3 },
+        { label:'Emission', data: tractions.map(t => emGroup[t]?.count||0),  backgroundColor:'#34d399', borderRadius:3 },
+      ]
+    },
+    options: {
+      plugins: { legend:{ labels:{ color:'#475569', boxWidth:12 } } },
+      scales: {
+        x: { ticks:{ color:'#475569' }, grid:{ color:'#e2e8f0' } },
+        y: { ticks:{ color:'#475569' }, grid:{ color:'#e2e8f0' }, min:0, title:{ display:true, text:'Buses Assigned', color:'#475569' } }
+      },
+      responsive:true, maintainAspectRatio:false,
+    }
+  });
+}
+
+// ── CHART 3: EMISSIONS ──────────────────────────────────────────────────────
+function drawEmissions(econGroup, emGroup) {
+  destroyChart('emissions');
+  const tractions = Object.keys(econGroup).filter(t => econGroup[t] || emGroup[t]);
+  const labels = tractions.map(t => LABEL_MAP[t]);
+
+  const ctx = document.getElementById('chart-emissions').getContext('2d');
+  chartInstances['emissions'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels,
+      datasets: [
+        { label:'Economic', data: tractions.map(t => econGroup[t]?.avgGco2||0), backgroundColor:'#4f8ef7', borderRadius:3 },
+        { label:'Emission', data: tractions.map(t => emGroup[t]?.avgGco2||0),  backgroundColor:'#34d399', borderRadius:3 },
+      ]
+    },
+    options: {
+      plugins: { legend:{ labels:{ color:'#475569', boxWidth:12 } } },
+      scales: {
+        x: { ticks:{ color:'#475569' }, grid:{ color:'#e2e8f0' } },
+        y: { ticks:{ color:'#475569' }, grid:{ color:'#e2e8f0' }, title:{ display:true, text:'gCO₂/km', color:'#475569' } }
+      },
+      responsive:true,
+    }
+  });
+}
+
+// ── CHART 4: AGE DISTRIBUTION ───────────────────────────────────────────────
+function drawAgeDistribution(fleet, p) {
+  destroyChart('age');
+  const buckets = {};
+  fleet.forEach(b => {
+    const d = parseItalianDate(b['Data Immatricolazione']);
+    const age = d ? Math.max(0, p.baselineYear - d.getFullYear()) : null;
+    if (age == null) return;
+    buckets[age] = (buckets[age]||0) + 1;
+  });
+  const ages = Object.keys(buckets).map(Number).sort((a,b)=>a-b);
+  const ctx = document.getElementById('chart-age').getContext('2d');
+  chartInstances['age'] = new Chart(ctx, {
+    type: 'bar',
+    data: {
+      labels: ages.map(String),
+      datasets: [{
+        label:'Buses',
+        data: ages.map(a => buckets[a]),
+        backgroundColor: ages.map(a => a <= p.ageBabyMax ? '#34d399' : a <= p.ageAdultMax ? '#f59e0b' : '#ef4444'),
+        borderRadius: 3,
+      }]
+    },
+    options: {
+      plugins: { legend:{ display:false },
+        tooltip:{ callbacks:{ title: ctx => `Age: ${ctx[0].label} years` } }
+      },
+      scales: {
+        x: { ticks:{ color:'#475569' }, grid:{ color:'#e2e8f0' }, title:{ display:true, text:'Age (years)', color:'#475569' } },
+        y: { ticks:{ color:'#475569' }, grid:{ color:'#e2e8f0' }, min:0, title:{ display:true, text:'Number of buses', color:'#475569' } }
+      },
+      responsive:true, maintainAspectRatio:false,
+    }
+  });
+}
+
+// ── CHART 5: TCO BREAKEVEN ──────────────────────────────────────────────────
+let bkGroup = null, bkP = null;
+let bkIntersections = [];  // updated on every slider change, read by the persistent plugin
+
+function setupBreakeven(econGroup, p) {
+  bkGroup = econGroup; bkP = p;
+  drawBreakeven();
+  document.getElementById('subsidy-slider').addEventListener('input', e => {
+    document.getElementById('subsidy-val').textContent = e.target.value+'%';
+    drawBreakeven();
+  });
+  document.getElementById('ets2-slider').addEventListener('input', e => {
+    document.getElementById('ets2-val').textContent = e.target.value;
+    drawBreakeven();
+  });
+}
+
+function drawBreakeven() {
+  const subsidyPct  = parseInt(document.getElementById('subsidy-slider').value) / 100;
+  const ets2Price   = parseInt(document.getElementById('ets2-slider').value);
+  const ets2PerGco2 = ets2Price / 1_000_000;
+
+  const drivingProfile  = [...Array(8).fill(50000), ...Array(4).fill(40000), ...Array(3).fill(26000)];
+  const yearKm          = drivingProfile.reduce((acc, v) => { acc.push((acc[acc.length-1]||0)+v); return acc; }, []);
+  const totalLifetimeKm = yearKm[yearKm.length-1];
+
+  const tractionsToShow = ['GASOLIO/HVO','METANO','ENERGIA ELETTRICA'];
+  const colors   = ['#E24B4A','#378ADD','#2E7D32'];
+  const bkLabels = ['DIESEL/HVO','CNG','ELECTRIC'];
+
+  const kmRange = Array.from({length:400}, (_,i) => i * totalLifetimeKm/399);
+
+  // Build line params: y = capex + opex*x
+  const lines = tractionsToShow.map((t, idx) => {
+    const g = bkGroup[t];
+    if (!g) return null;
+    const capex = bkP.capex[t] * (t === 'ENERGIA ELETTRICA' ? (1 - subsidyPct) : 1);
+    const opex  = g.avgFuel + g.avgMaint + g.avgInfra + (g.avgGco2 * ets2PerGco2);
+    return { t, label: bkLabels[idx], color: colors[idx], capex, opex };
+  }).filter(Boolean);
+
+  // Compute all pairwise intersection points (within chart range)
+  const intersections = [];
+  for (let i = 0; i < lines.length; i++) {
+    for (let j = i+1; j < lines.length; j++) {
+      const a = lines[i], b = lines[j];
+      const dOpex = a.opex - b.opex;
+      if (Math.abs(dOpex) < 1e-10) continue; // parallel
+      const x = (b.capex - a.capex) / dOpex;
+      const y = a.capex + a.opex * x;
+      if (x >= 0 && x <= totalLifetimeKm && y >= 0) {
+        intersections.push({ x, y, labelA: a.label, colorA: a.color, labelB: b.label, colorB: b.color });
+      }
+    }
+  }
+
+  // Store intersections for the persistent plugin to read
+  bkIntersections = intersections;
+
+  const datasets = lines.map(l => ({
+    label:           l.label,
+    data:            kmRange.map(km => ({ x: km, y: l.capex + l.opex * km })),
+    borderColor:     l.color,
+    backgroundColor: 'transparent',
+    pointRadius:     0,
+    borderWidth:     2.5,
+  }));
+
+  // If chart already exists — just swap data and redraw; plugin reads bkIntersections directly
+  if (chartInstances['breakeven']) {
+    chartInstances['breakeven'].data.datasets = datasets;
+    chartInstances['breakeven'].update('none');
+    return;
+  }
+
+  // ── Plugin defined ONCE at chart creation; always reads from bkIntersections ──
+  const intersectionPlugin = {
+    id: 'intersectionLabels',
+    afterDraw(chart) {
+      const { ctx, scales: { x: xScale, y: yScale } } = chart;
+      if (!bkIntersections.length) return;
+
+      const MARGIN = 10, BOX_H = 28, PAD = 6;
+
+      const labelData = bkIntersections.map(pt => {
+        const px = xScale.getPixelForValue(pt.x);
+        const py = yScale.getPixelForValue(pt.y);
+        const line1 = `${pt.labelA} = ${pt.labelB}`;
+        const line2 = `${(pt.x/1000).toFixed(0)}k km  ·  €${Math.round(pt.y).toLocaleString('en-GB')}`;
+        ctx.font = '600 9px DM Sans, sans-serif';
+        const w1 = ctx.measureText(line1).width;
+        ctx.font = '400 9px DM Mono, monospace';
+        const w2 = ctx.measureText(line2).width;
+        return { pt, px, py, line1, line2, boxW: Math.max(w1,w2)+PAD*2, boxH: BOX_H };
+      }).filter(d => d.px >= xScale.left && d.px <= xScale.right);
+
+      const candidates = (boxW, boxH) => [
+        { dx: MARGIN,         dy: -(boxH+MARGIN) },
+        { dx: -(boxW+MARGIN), dy: -(boxH+MARGIN) },
+        { dx: MARGIN,         dy:  MARGIN },
+        { dx: -(boxW+MARGIN), dy:  MARGIN },
+      ];
+      function overlaps(a,b) {
+        return !(a.bx+a.boxW+4<b.bx||b.bx+b.boxW+4<a.bx||a.by+a.boxH+4<b.by||b.by+b.boxH+4<a.by);
+      }
+      const placed = [];
+      labelData.forEach(d => {
+        const { px, py, boxW, boxH } = d;
+        let chosen = null;
+        outer: for (const {dx,dy} of candidates(boxW,boxH)) {
+          for (let nudge=0; nudge<=120; nudge+=(boxH+6)) {
+            for (const yOff of [nudge,-nudge]) {
+              if (nudge===0 && yOff!==0) continue;
+              const bx=px+dx, by=py+dy+yOff;
+              if (bx<xScale.left-4||bx+boxW>xScale.right+4||by<chart.chartArea.top-4) continue;
+              if (!placed.some(p=>overlaps(p,{bx,by,boxW,boxH}))) { chosen={bx,by,boxW,boxH}; break outer; }
+            }
+          }
+        }
+        if (!chosen) chosen={ bx:px+MARGIN, by:py-BOX_H-MARGIN, boxW, boxH };
+        placed.push(chosen); d.bx=chosen.bx; d.by=chosen.by;
+      });
+
+      labelData.forEach(d => {
+        const { px, py, line1, line2, boxW, boxH, bx, by } = d;
+        ctx.save();
+        ctx.beginPath(); ctx.arc(px,py,4,0,Math.PI*2);
+        ctx.fillStyle='#1e293b'; ctx.fill();
+        ctx.strokeStyle='#fff'; ctx.lineWidth=2; ctx.stroke();
+
+        const anchorX = bx<px ? bx+boxW : bx;
+        ctx.beginPath(); ctx.moveTo(px,py); ctx.lineTo(anchorX,by+boxH/2);
+        ctx.strokeStyle='#94a3b8'; ctx.lineWidth=1; ctx.setLineDash([3,3]); ctx.stroke(); ctx.setLineDash([]);
+
+        ctx.shadowColor='rgba(0,0,0,0.13)'; ctx.shadowBlur=7; ctx.fillStyle='#1e293b';
+        const r=5;
+        ctx.beginPath();
+        ctx.moveTo(bx+r,by); ctx.lineTo(bx+boxW-r,by); ctx.quadraticCurveTo(bx+boxW,by,bx+boxW,by+r);
+        ctx.lineTo(bx+boxW,by+boxH-r); ctx.quadraticCurveTo(bx+boxW,by+boxH,bx+boxW-r,by+boxH);
+        ctx.lineTo(bx+r,by+boxH); ctx.quadraticCurveTo(bx,by+boxH,bx,by+boxH-r);
+        ctx.lineTo(bx,by+r); ctx.quadraticCurveTo(bx,by,bx+r,by); ctx.closePath(); ctx.fill();
+        ctx.shadowBlur=0;
+
+        ctx.font='600 9px DM Sans, sans-serif'; ctx.fillStyle='#e2e8f0';
+        ctx.fillText(line1, bx+PAD, by+11);
+        ctx.font='400 9px DM Mono, monospace'; ctx.fillStyle='#94a3b8';
+        ctx.fillText(line2, bx+PAD, by+22);
+        ctx.restore();
+      });
+    }
+  };
+
+  const ctx = document.getElementById('chart-breakeven').getContext('2d');
+  chartInstances['breakeven'] = new Chart(ctx, {
+    type: 'line',
+    data: { datasets },
+    plugins: [intersectionPlugin],
+    options: {
+      plugins: { legend: { labels: { color:'#475569', boxWidth:12 } } },
+      scales: {
+        x: { type:'linear', min:0, ticks:{ color:'#475569', callback: v => (v/1000).toFixed(0)+'k km' }, grid:{ color:'#e2e8f0' } },
+        y: { min:0, ticks:{ color:'#475569', callback: v => '€'+Math.round(v).toLocaleString() }, grid:{ color:'#e2e8f0' } }
+      },
+      responsive: true, maintainAspectRatio: false,
+      elements: { line: { tension: 0 } }
+    }
+  });
+}
+
+// ── COST BREAKDOWN TOGGLES ─────────────────────────────────────────────────
+function setupCostBreakdownToggles(econGroup, emGroup, econGroupFull, emGroupFull) {
+  const groups = {
+    econ: { primary: econGroup,  full: econGroupFull },
+    em:   { primary: emGroup,    full: emGroupFull   },
+  };
+
+  function wireToggle(primaryBtnId, fullBtnId, chartId, scenKey) {
+    let scope = 'primary';
+    document.getElementById(primaryBtnId).addEventListener('click', () => {
+      scope = 'primary';
+      document.getElementById(primaryBtnId).classList.add('active');
+      document.getElementById(fullBtnId).classList.remove('active');
+      drawCostBreakdown(groups[scenKey].primary, chartId);
+    });
+    document.getElementById(fullBtnId).addEventListener('click', () => {
+      scope = 'full';
+      document.getElementById(fullBtnId).classList.add('active');
+      document.getElementById(primaryBtnId).classList.remove('active');
+      drawCostBreakdown(groups[scenKey].full, chartId);
+    });
+  }
+
+  wireToggle('cb-primary-btn',    'cb-full-btn',    'chart-cost-breakdown',    'econ');
+  wireToggle('cb-primary-btn-em', 'cb-full-btn-em', 'chart-cost-breakdown-em', 'em');
+}
+
+
+function setupResultsTabs() {
+  document.querySelectorAll('.res-tab-btn[data-rtab]').forEach(btn => {
+    btn.addEventListener('click', () => {
+      document.querySelectorAll('.res-tab-btn[data-rtab]').forEach(b => b.classList.remove('active'));
+      document.querySelectorAll('.res-tab-panel').forEach(p => p.classList.remove('active'));
+      btn.classList.add('active');
+      document.getElementById('rtab-' + btn.dataset.rtab).classList.add('active');
+    });
+  });
+}
+
+// ── ASSIGNMENT TABLE ───────────────────────────────────────────────────────
+let currentScenario = 'econ';
+
+function tractClass(t) {
+  if (t === 'GASOLIO/HVO') return 't-hvo';
+  if (t === 'GASOLIO')     return 't-gasolio';
+  if (t === 'METANO')      return 't-metano';
+  return 't-electric';
+}
+function tractLabel(t) {
+  return { 'GASOLIO/HVO':'DIESEL/HVO','GASOLIO':'DIESEL','METANO':'CNG','ENERGIA ELETTRICA':'ELECTRIC' }[t] || t;
+}
+
+function renderAssignmentTable() {
+  const data       = currentScenario === 'econ' ? lastEconAssign : lastEmAssign;
+  const roleFilter = document.getElementById('filter-role').value;
+  const tractFilter= document.getElementById('filter-traction').value;
+
+  const filtered = data.filter(b => {
+    if (roleFilter  !== 'all' && b.role !== roleFilter) return false;
+    if (tractFilter !== 'all' && b['Prodotto Trazione'] !== tractFilter) return false;
+    return true;
+  });
+
+  document.getElementById('table-count').textContent = `${filtered.length} buses`;
+
+  const rows = filtered.map(b => {
+    const opexKm = b.fuelCostKm + b.ets2Km + b.maintKm;
+    return `
+    <tr>
+      <td><strong>${b['Matricola Veicolo']||'—'}</strong></td>
+      <td>${b['Marca']||'—'}</td>
+      <td style="max-width:160px;overflow:hidden;text-overflow:ellipsis">${b['Versione Carrozzeria']||'—'}</td>
+      <td><span class="traction-pill ${tractClass(b['Prodotto Trazione'])}">${tractLabel(b['Prodotto Trazione'])}</span></td>
+      <td>${b.age} yr</td>
+      <td><span class="${b.role==='Primary'?'role-primary':'role-reserve'}">${b.role}</span></td>
+      <td>${b.route||'—'}</td>
+      <td style="font-family:var(--mono)">€${opexKm.toFixed(4)}</td>
+      <td style="font-family:var(--mono)">€${b.totalKm.toFixed(4)}</td>
+      <td style="font-family:var(--mono)">${b.wtwGco2Km.toFixed(1)}</td>
+      <td style="font-family:var(--mono)">€${(b.totalKm*b.range).toFixed(0)}</td>
+    </tr>
+  `}).join('');
+
+  document.getElementById('assignment-table-wrap').innerHTML = `
+    <div style="max-height:480px;overflow-y:auto">
+      <table class="assign-table">
+        <thead><tr>
+          <th>Bus ID</th><th>Brand</th><th>Model</th><th>Traction</th>
+          <th>Age</th><th>Role</th><th>Route</th>
+          <th title="Fuel + ETS2 + Maintenance">Opex (€/km)</th>
+          <th>Total (€/km)</th><th>gCO₂/km</th><th>Annual Cost</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>
+  `;
+}
+
+function renderRouteTable() {
+  const assignment  = currentScenario === 'econ' ? lastEconAssign : lastEmAssign;
+  const lineFilter  = document.getElementById('filter-linetype').value;
+
+  // Group buses by route
+  const byRoute = {};
+  assignment.filter(b => b.role === 'Primary').forEach(b => {
+    if (!b.route) return;
+    if (!byRoute[b.route]) byRoute[b.route] = [];
+    byRoute[b.route].push(b);
+  });
+
+  // Join with route metadata
+  let routes = (lastRoutes || []).map(r => {
+    const code  = r['Codice Percorso'];
+    const buses = byRoute[code] || [];
+    const avgCost = buses.length ? buses.reduce((s,b) => s+b.totalKm, 0)/buses.length : 0;
+    const avgGco2 = buses.length ? buses.reduce((s,b) => s+b.wtwGco2Km, 0)/buses.length : 0;
+    const annualCost = buses.reduce((s,b) => s + b.totalKm * b.range, 0);
+    return { code, tipo: r['Tipo Linea']||'—', length: toFloat(r['Lunghezza']), runs: r['Total_Runs']||'—',
+             needed: toFloat(r['Max_Simultaneous_Buses'])||0, buses, avgCost, avgGco2, annualCost };
+  }).filter(r => r.code);
+
+  if (lineFilter !== 'all') routes = routes.filter(r => r.tipo === lineFilter);
+  document.getElementById('route-table-count').textContent = `${routes.length} routes`;
+
+  const tractClass2 = t => ({'GASOLIO/HVO':'t-hvo','GASOLIO':'t-gasolio','METANO':'t-metano','ENERGIA ELETTRICA':'t-electric'}[t]||'');
+  const tractShort  = t => ({'GASOLIO/HVO':'D/H','GASOLIO':'DSL','METANO':'CNG','ENERGIA ELETTRICA':'EV'}[t]||'?');
+
+  const rows = routes.map(r => {
+    const busPills = r.buses.map(b =>
+      `<span class="traction-pill ${tractClass2(b['Prodotto Trazione'])}" style="margin:1px;font-size:.66rem" title="${b['Versione Carrozzeria']||''}">${b['Matricola Veicolo']} ${tractShort(b['Prodotto Trazione'])}</span>`
+    ).join('');
+    const tractCount = {};
+    r.buses.forEach(b => { const t = tractShort(b['Prodotto Trazione']); tractCount[t]=(tractCount[t]||0)+1; });
+    const tractSummary = Object.entries(tractCount).map(([t,n]) => `${n}×${t}`).join(' ');
+    return `<tr>
+      <td><strong>${r.code}</strong></td>
+      <td><span style="font-size:.72rem;background:${r.tipo==='Urbana'?'#dbeafe':'#f0fdf4'};color:${r.tipo==='Urbana'?'#1e40af':'#166534'};padding:2px 7px;border-radius:4px">${r.tipo}</span></td>
+      <td style="font-family:var(--mono)">${r.length.toFixed(1)} km</td>
+      <td style="font-family:var(--mono);text-align:center">${r.runs}</td>
+      <td style="font-family:var(--mono);text-align:center">${r.needed}</td>
+      <td style="font-family:var(--mono);text-align:center;${r.buses.length<r.needed?'color:#dc2626;font-weight:600':''}">${r.buses.length}</td>
+      <td style="font-size:.72rem">${tractSummary||'—'}</td>
+      <td style="font-family:var(--mono)">€${r.avgCost.toFixed(4)}</td>
+      <td style="font-family:var(--mono)">${r.avgGco2.toFixed(1)}</td>
+      <td style="font-family:var(--mono)">€${Math.round(r.annualCost).toLocaleString()}</td>
+      <td style="max-width:260px">${busPills||'<span style="color:var(--muted);font-size:.72rem">none assigned</span>'}</td>
+    </tr>`;
+  }).join('');
+
+  document.getElementById('route-table-wrap').innerHTML = `
+    <div style="max-height:520px;overflow-y:auto">
+      <table class="assign-table">
+        <thead><tr>
+          <th>Route</th><th>Type</th><th>Length</th><th>Runs</th>
+          <th>Needed</th><th>Assigned</th><th>Traction Mix</th>
+          <th>Avg €/km</th><th>Avg gCO₂/km</th><th>Annual Cost</th><th>Buses</th>
+        </tr></thead>
+        <tbody>${rows}</tbody>
+      </table>
+    </div>`;
+}
+
+function setupAssignmentTable() {
+  // Scenario toggle
+  document.getElementById('scen-econ-btn').addEventListener('click', () => {
+    currentScenario = 'econ';
+    document.getElementById('scen-econ-btn').classList.add('active');
+    document.getElementById('scen-em-btn').classList.remove('active');
+    renderAssignmentTable();
+    renderRouteTable();
+  });
+  document.getElementById('scen-em-btn').addEventListener('click', () => {
+    currentScenario = 'em';
+    document.getElementById('scen-em-btn').classList.add('active');
+    document.getElementById('scen-econ-btn').classList.remove('active');
+    renderAssignmentTable();
+    renderRouteTable();
+  });
+  // Bus view filters
+  document.getElementById('filter-role').addEventListener('change', renderAssignmentTable);
+  document.getElementById('filter-traction').addEventListener('change', renderAssignmentTable);
+  // Route view filter
+  document.getElementById('filter-linetype').addEventListener('change', renderRouteTable);
+  // By Bus / By Route view toggle
+  document.getElementById('view-bus-btn').addEventListener('click', () => {
+    document.getElementById('view-bus-btn').classList.add('active');
+    document.getElementById('view-route-btn').classList.remove('active');
+    document.getElementById('view-bus').style.display = 'block';
+    document.getElementById('view-route').style.display = 'none';
+  });
+  document.getElementById('view-route-btn').addEventListener('click', () => {
+    document.getElementById('view-route-btn').classList.add('active');
+    document.getElementById('view-bus-btn').classList.remove('active');
+    document.getElementById('view-bus').style.display = 'none';
+    document.getElementById('view-route').style.display = 'block';
+    renderRouteTable();
+  });
+  renderAssignmentTable();
+}
+
+// ── STORED RESULTS (for export) ────────────────────────────────────────────
+let lastEconAssign = null;
+let lastEmAssign   = null;
+let lastParams     = null;
+let lastRoutes     = null;
+let lastFleet      = null;  // all buses with calculated costs — used for age=1 breakeven
+
+// Group by traction using fleet-wide avg consumption + age=1 maintenance
+// Mirrors df_evolution notebook methodology exactly
+function groupByTractionAge1(fleet, p) {
+  const tractions = ['GASOLIO/HVO','GASOLIO','METANO','ENERGIA ELETTRICA'];
+  const result = {};
+
+  // maint_fallback age=1 from notebook (maint_lookup + maint_fallback_by_age)
+  const maint_age1 = {
+    'GASOLIO/HVO':       0.020,   // maint_fallback_by_age age=1
+    'GASOLIO':           0.020,
+    'METANO':            0.060,   // maint_lookup ('METANO', 1)
+    'ENERGIA ELETTRICA': 0.060,   // maint_lookup ('ENERGIA ELETTRICA', 1)
+  };
+
+  tractions.forEach(t => {
+    // fleet-wide average (all buses of this type, any age)
+    const allBuses = fleet.filter(b => b['Prodotto Trazione'] === t);
+    if (!allBuses.length) { result[t] = null; return; }
+
+    // Use fleet-wide avg consumption to compute fuel, ets2
+    const avgCons   = allBuses.reduce((s,b) => s + b.consumption, 0) / allBuses.length;
+    const fuelPrice = p.fuelPrice[t] || 0;
+    const ttw       = p.ttw[t] || 0;
+    const wtt       = p.wtt[t] || 0;
+    const fuelKm    = avgCons > 0 ? fuelPrice / avgCons : 0;
+    const wtwGco2   = avgCons > 0 ? (ttw + wtt) / avgCons : 0;
+    const ets2Km    = wtwGco2 * (p.ets2PerTon / 1_000_000);
+
+    // age=1 maintenance (from notebook maint_fallback/lookup)
+    const maintKm   = maint_age1[t] || 0;
+
+    // infrastructure at age=1, range=RANGE_BABY
+    let infraKm = 0;
+    const range = p.rangeBaby;
+    if (t === 'ENERGIA ELETTRICA') {
+      infraKm = p.infraEV / p.infraLife / range;
+    } else if (t === 'METANO') {
+      const base    = p.infraCNG / p.infraLife / range;
+      const pumping = avgCons > 0 ? (1/avgCons) * p.cngEnergyContent * 0.040 * (p.fuelPrice['ENERGIA ELETTRICA'] || 0.24) : 0;
+      // age=1: not divisible by 4 → no vessel
+      infraKm = base + pumping;
+    } else {
+      infraKm = p.infraDiesel / range;
+    }
+
+    const insuranceKm = p.insurancePerBus / range;
+    const totalKm     = fuelKm + maintKm + p.capex[t] / (p.capexLife * range) + infraKm + ets2Km + insuranceKm;
+
+    result[t] = {
+      count:        allBuses.length,
+      avgFuel:      fuelKm,
+      avgMaint:     maintKm,
+      avgCapex:     p.capex[t] / (p.capexLife * range),
+      avgInfra:     infraKm,
+      avgEts2:      ets2Km,
+      avgInsurance: insuranceKm,
+      avgTotal:     totalKm,
+      avgGco2:      wtwGco2,
+    };
+  });
+  return result;
+}
+
+// ── EXPORT TO EXCEL ─────────────────────────────────────────────────────────
+function exportToExcel() {
+  if (!lastEconAssign || !lastEmAssign) return;
+
+  const wb = XLSX.utils.book_new();
+  const p  = lastParams;
+
+  // ── Helper: format assignment rows ──
+  function assignRows(assignment) {
+    return assignment.map(b => ({
+      'Bus ID':           b['Matricola Veicolo'] || '',
+      'Brand':            b['Marca'] || '',
+      'Model':            b['Versione Carrozzeria'] || '',
+      'Traction Type':    b['Prodotto Trazione'] || '',
+      'Length (m)':       toFloat(b['Lunghezza']),
+      'Age (years)':      b.age,
+      'Registration':     b['Data Immatricolazione'] || '',
+      'Maintenance Type': b['Manutenzione'] || '',
+      'Consumption':      b.consumption,
+      'Driving Range (km/yr)': b.range,
+      'Role':             b.role,
+      'Assigned Route':   b.route || '—',
+      'Fuel Cost (€/km)':   +b.fuelCostKm.toFixed(4),
+      'Maint Cost (€/km)':  +b.maintKm.toFixed(4),
+      'ETS2 Cost (€/km)':   +b.ets2Km.toFixed(4),
+      'Opex (€/km)':          +(b.fuelCostKm + b.ets2Km + b.maintKm).toFixed(4),
+      'CAPEX (€/km)':         +b.capexKm.toFixed(4),
+      'Infra Cost (€/km)':    +b.infraKm.toFixed(4),
+      'Insurance (€/km)':     +b.insuranceKm.toFixed(4),
+      'ETS2 Cost (€/km)':   +b.ets2Km.toFixed(4),
+      'Total Cost (€/km)':  +b.totalKm.toFixed(4),
+      'WTW gCO2/km':        +b.wtwGco2Km.toFixed(2),
+      'Annual Cost (€)':    +(b.totalKm * b.range).toFixed(2),
+      'Annual CO2 (ton)':   +(b.wtwGco2Km / 1e6 * b.range).toFixed(4),
+    }));
+  }
+
+  // ── Sheet 1: Economic Scenario ──
+  const ws1 = XLSX.utils.json_to_sheet(assignRows(lastEconAssign));
+  XLSX.utils.book_append_sheet(wb, ws1, 'Economic Scenario');
+
+  // ── Sheet 2: Emission Scenario ──
+  const ws2 = XLSX.utils.json_to_sheet(assignRows(lastEmAssign));
+  XLSX.utils.book_append_sheet(wb, ws2, 'Emission Scenario');
+
+  // ── Sheet 3: KPI Summary ──
+  const econKPI = computeKPIs(lastEconAssign);
+  const emKPI   = computeKPIs(lastEmAssign);
+  const kpiRows = [
+    { Metric: 'Total Annual Fleet Cost (€)',    'Economic Scenario': +econKPI.totalCostEur.toFixed(2),  'Emission Scenario': +emKPI.totalCostEur.toFixed(2) },
+    { Metric: 'Total Annual Emissions (ton CO2)','Economic Scenario': +econKPI.totalEmTon.toFixed(2),   'Emission Scenario': +emKPI.totalEmTon.toFixed(2) },
+    { Metric: 'Avg Cost per km (€/km)',          'Economic Scenario': +econKPI.avgCostKm.toFixed(4),    'Emission Scenario': +emKPI.avgCostKm.toFixed(4) },
+    { Metric: 'Avg gCO2 per km',                 'Economic Scenario': +econKPI.avgGco2Km.toFixed(2),    'Emission Scenario': +emKPI.avgGco2Km.toFixed(2) },
+    { Metric: 'Primary Buses',                   'Economic Scenario': econKPI.n,                         'Emission Scenario': emKPI.n },
+  ];
+  const ws3 = XLSX.utils.json_to_sheet(kpiRows);
+  XLSX.utils.book_append_sheet(wb, ws3, 'KPI Summary');
+
+  // ── Sheet 4: Parameters Used ──
+  const paramRows = [
+    { Parameter: 'Insurance Cost (€/bus/year)',  Value: p.insurancePerBus },
+    { Parameter: 'Baseline Year',              Value: p.baselineYear },
+    { Parameter: 'ETS2 Price (€/ton CO2)',      Value: p.ets2PerTon },
+    { Parameter: 'GASOLIO/HVO Price (€/L)',     Value: p.fuelPrice['GASOLIO/HVO'] },
+    { Parameter: 'GASOLIO Price (€/L)',          Value: p.fuelPrice['GASOLIO'] },
+    { Parameter: 'METANO Price (€/kg)',          Value: p.fuelPrice['METANO'] },
+    { Parameter: 'ELECTRIC Price (€/kWh)',       Value: p.fuelPrice['ENERGIA ELETTRICA'] },
+    { Parameter: 'CAPEX Diesel (€)',             Value: p.capex['GASOLIO/HVO'] },
+    { Parameter: 'CAPEX Electric (€)',           Value: p.capex['ENERGIA ELETTRICA'] },
+    { Parameter: 'CAPEX CNG (€)',                Value: p.capex['METANO'] },
+    { Parameter: 'CAPEX Lifetime (years)',        Value: p.capexLife },
+    { Parameter: 'Age Baby Max (years)',          Value: p.ageBabyMax },
+    { Parameter: 'Age Adult Max (years)',         Value: p.ageAdultMax },
+    { Parameter: 'Range Baby (km/yr)',            Value: p.rangeBaby },
+    { Parameter: 'Range Adult (km/yr)',           Value: p.rangeAdult },
+    { Parameter: 'Range Old (km/yr)',             Value: p.rangeOld },
+  ];
+  const ws4 = XLSX.utils.json_to_sheet(paramRows);
+  XLSX.utils.book_append_sheet(wb, ws4, 'Parameters');
+
+  // ── Auto-width columns ──
+  [ws1, ws2, ws3, ws4].forEach(ws => {
+    const range = XLSX.utils.decode_range(ws['!ref'] || 'A1');
+    const colWidths = [];
+    for (let C = range.s.c; C <= range.e.c; C++) {
+      let max = 10;
+      for (let R = range.s.r; R <= range.e.r; R++) {
+        const cell = ws[XLSX.utils.encode_cell({r:R, c:C})];
+        if (cell && cell.v) max = Math.max(max, String(cell.v).length + 2);
+      }
+      colWidths.push({ wch: Math.min(max, 40) });
+    }
+    ws['!cols'] = colWidths;
+  });
+
+  const date = new Date().toISOString().slice(0,10);
+  XLSX.writeFile(wb, `MIS_Fleet_Results_${date}.xlsx`);
+}
+
+document.getElementById('run-btn').addEventListener('click', () => {
+  const btn = document.getElementById('run-btn');
+  btn.disabled = true; btn.textContent = '⏳ Running…';
+
+  setTimeout(() => {
+    try {
+      const p = getParams();
+      const rawFleet  = parseCSV(fleetData);
+      const rawRoutes = parseCSV(routesData);
+
+      // Calculate costs for each bus
+      // Compute fleet-wide average consumption per traction type (notebook methodology)
+      const avgConsumption = {};
+      const tractionTypes = ['GASOLIO/HVO','GASOLIO','METANO','ENERGIA ELETTRICA'];
+      tractionTypes.forEach(t => {
+        const buses = rawFleet.filter(b => b['Prodotto Trazione'] === t);
+        const vals  = buses.map(b => toFloat(b['Consumo carburante [km/l] o [km/kg] o [km/kWh]']) || (t === 'ENERGIA ELETTRICA' ? p.evConsDefault : 3.0)).filter(v => v > 0);
+        avgConsumption[t] = vals.length > 0 ? vals.reduce((s,v) => s+v, 0)/vals.length : (t === 'ENERGIA ELETTRICA' ? p.evConsDefault : 3.0);
+      });
+
+      const fleet = rawFleet.map(b => calcBusCosts(b, p, avgConsumption));
+
+      // Run two assignment scenarios
+      const econAssign = assignBuses(fleet, rawRoutes, 'totalKm');
+      const emAssign   = assignBuses(fleet, rawRoutes, 'wtwGco2Km');
+
+      // Store for export
+      lastEconAssign = econAssign;
+      lastEmAssign   = emAssign;
+      lastParams     = p;
+      lastRoutes     = rawRoutes;
+      lastFleet      = fleet;
+      document.getElementById('export-btn').disabled = false;
+
+      // Render everything
+      renderResults(econAssign, emAssign, fleet, p);
+
+      // Update sidebar
+      document.getElementById('step3-indicator').classList.add('done');
+      btn.disabled = false; btn.textContent = '↺ Re-run Analysis';
+    } catch(err) {
+      console.error(err);
+      alert('Error during calculation: ' + err.message);
+      btn.disabled = false; btn.textContent = '▶ Run Analysis';
+    }
+  }, 50);
+});
+
+document.getElementById('export-btn').addEventListener('click', exportToExcel);
+</script>
+</body>
+</html>
